@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wrpath Esports</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Teko:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: { colors: { wrpath: { black: '#050505', neon: '#39ff14', card: '#111111' } }, fontFamily: { teko: ['Teko'], inter: ['Inter'] } }
+            }
+        }
+    </script>
+    <style>
+        body{background-color:#050505;color:white;font-family:'Inter'}
+        .glass-card{background:rgba(255,255,255,0.03);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.08);}
+        .neon-text{text-shadow:0 0 10px rgba(57,255,20,0.5);}
+    </style>
+</head>
+<body class="pb-24">
+
+    <header class="relative h-48 overflow-hidden rounded-b-3xl shadow-2xl mb-4 bg-gray-900">
+        <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center opacity-40"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#050505] to-transparent z-10"></div>
+        <div class="absolute bottom-4 left-4 z-20">
+            <h1 class="font-teko text-5xl font-bold italic text-white leading-none">WR<span class="text-wrpath-neon neon-text">PATH</span></h1>
+            <p class="text-xs text-gray-300 tracking-[0.2em] font-bold uppercase">Esports League</p>
+        </div>
+    </header>
+
+    <main class="px-4 space-y-5" id="matchContainer">
+        <div class="text-center py-20 text-gray-500 animate-pulse">
+            <i class="fa-solid fa-satellite-dish text-2xl mb-2"></i><br>Connecting to Server...
+        </div>
+    </main>
+
+    <div id="joinModal" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="glass-card w-full max-w-sm rounded-2xl p-6 border border-wrpath-neon/30 relative">
+            
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            
+            <h3 class="font-teko text-3xl mb-1 text-white">JOIN SQUAD</h3>
+            <p class="text-xs text-gray-400 mb-4">Complete payment to reserve your slot.</p>
+
+            <form id="joinForm" class="space-y-4">
+                <input type="text" id="pName" placeholder="In-Game Name" required class="w-full bg-black border border-white/20 rounded-lg p-3 text-white focus:border-wrpath-neon focus:outline-none">
+                <input type="tel" id="pPhone" placeholder="Phone Number" required class="w-full bg-black border border-white/20 rounded-lg p-3 text-white focus:border-wrpath-neon focus:outline-none">
+                
+                <button type="submit" class="w-full bg-wrpath-neon text-black font-teko text-2xl font-bold py-3 rounded-lg hover:scale-[1.02] transition-transform shadow-[0_0_20px_rgba(57,255,20,0.3)]">
+                    PAY & JOIN
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <footer class="mt-10 text-center text-gray-600 text-[10px] pb-6">
+        <p>Wrpath Esports © 2024</p>
+        <p class="mt-1">Powered by <span class="text-gray-500">Google Firebase</span></p>
+    </footer>
+
+    <script type="module">
+        // Import Firebase from Google CDN
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // YOUR CONFIGURATION
+        const firebaseConfig = {
+            apiKey: "AIzaSyB725VHjphx0z1eRgdaA_j7pA3KqOV_6JI",
+            authDomain: "warpath-esports.firebaseapp.com",
+            databaseURL: "https://warpath-esports-default-rtdb.firebaseio.com",
+            projectId: "warpath-esports",
+            storageBucket: "warpath-esports.firebasestorage.app",
+            messagingSenderId: "759888298196",
+            appId: "1:759888298196:web:f8fd72108a3e078d297b41"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        
+        // Track local registrations
+        const myRegs = JSON.parse(localStorage.getItem('wrpath_cloud_regs')) || [];
+        let currentMatchKey = null;
+
+        // REALTIME DATA LISTENER
+        onValue(ref(db, 'tournaments'), (snapshot) => {
+            const container = document.getElementById('matchContainer');
+            container.innerHTML = "";
+            const data = snapshot.val();
+
+            if (!data) {
+                container.innerHTML = "<div class='text-center py-10 text-gray-500'>No active tournaments right now.</div>";
+                return;
+            }
+
+            // Loop and Render
+            Object.entries(data).reverse().forEach(([key, t]) => {
+                const players = t.players ? Object.values(t.players) : [];
+                const joinedCount = players.length;
+                const isRegistered = myRegs.includes(key);
+                const isFull = joinedCount >= t.slots;
+                const percent = (joinedCount / t.slots) * 100;
+
+                // Determine Button Logic
+                let btnHtml = '';
+                if(isRegistered) {
+                    if(t.room_id) {
+                        // Show Room ID if set
+                        btnHtml = `
+                            <div class="mt-3 bg-black/60 border border-wrpath-neon p-3 rounded-lg text-center animate-pulse">
+                                <div class="text-[9px] text-gray-400 uppercase tracking-widest mb-1">Room Details</div>
+                                <div class="text-wrpath-neon font-mono font-bold text-lg select-all">${t.room_id} | ${t.room_pass}</div>
+                            </div>`;
+                    } else {
+                        // ID Locked
+                        btnHtml = `
+                            <button disabled class="w-full mt-3 bg-gray-800 text-gray-400 font-teko text-xl py-2 rounded border border-gray-700 cursor-not-allowed">
+                                <i class="fa-solid fa-lock mr-2"></i> ID LOCKED
+                            </button>`;
+                    }
+                } else if (isFull) {
+                    btnHtml = `<button disabled class="w-full mt-3 bg-red-900/20 text-red-500 font-teko text-xl py-2 rounded border border-red-500/20">SLOTS FULL</button>`;
+                } else {
+                    btnHtml = `
+                        <button onclick="window.openJoin('${key}', '${t.upi}', ${t.fee})" class="w-full mt-3 bg-white text-black font-teko text-2xl font-bold py-2 rounded hover:bg-wrpath-neon hover:scale-[1.02] transition-all shadow-lg">
+                            JOIN • ₹${t.fee}
+                        </button>`;
+                }
+
+                // Render Card
+                container.innerHTML += `
+                    <div class="glass-card rounded-2xl p-5 border ${isRegistered ? 'border-wrpath-neon/50' : 'border-white/10'} mb-4 relative overflow-hidden">
+                        
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <span class="bg-white/10 text-white text-[10px] font-bold px-2 py-0.5 rounded border border-white/10">${t.mode} • ${t.map}</span>
+                                <h3 class="font-teko text-2xl text-white leading-none mt-1.5">${t.name}</h3>
+                                <p class="text-xs text-gray-400 font-inter">${new Date(t.date).toLocaleString()}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] text-gray-500 uppercase tracking-widest">Prize</p>
+                                <p class="font-teko text-3xl text-wrpath-neon font-bold leading-none">₹${t.prize}</p>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="flex justify-between text-[10px] text-gray-400 mb-1 uppercase font-bold">
+                                <span>Slots</span>
+                                <span>${joinedCount}/${t.slots}</span>
+                            </div>
+                            <div class="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-gradient-to-r from-green-600 to-wrpath-neon h-1.5 rounded-full" style="width: ${percent}%"></div>
+                            </div>
+                        </div>
+
+                        ${btnHtml}
+                    </div>
+                `;
+            });
+        });
+
+        // 5. Helpers for Modal and Joining
+        window.openJoin = (key, upi, fee) => {
+            currentMatchKey = key;
+            window.currentUpi = upi;
+            window.currentFee = fee;
+            document.getElementById('joinModal').classList.remove('hidden');
+        }
+
+        window.closeModal = () => {
+            document.getElementById('joinModal').classList.add('hidden');
+            document.getElementById('joinForm').reset();
+        }
+
+        // Handle Join Submit
+        document.getElementById('joinForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('pName').value;
+            const phone = document.getElementById('pPhone').value;
+
+            // 1. Push Player to Cloud (Firebase)
+            push(ref(db, `tournaments/${currentMatchKey}/players`), {
+                name: name,
+                phone: phone,
+                joinedAt: Date.now()
+            });
+
+            // 2. Save Local Registration
+            myRegs.push(currentMatchKey);
+            localStorage.setItem('wrpath_cloud_regs', JSON.stringify(myRegs));
+
+            // 3. Trigger UPI Intent (Mobile Only)
+            window.location.href = `upi://pay?pa=${window.currentUpi}&pn=Wrpath&am=${window.currentFee}&cu=INR`;
+
+            // 4. Close
+            window.closeModal();
+            // Alert user
+            setTimeout(() => alert("Joining... If payment is successful, you are registered!"), 500);
+        });
+    </script>
+</body>
+</html>
